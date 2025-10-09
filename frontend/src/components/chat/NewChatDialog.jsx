@@ -1,5 +1,10 @@
 import React, { useState, useEffect } from 'react';
-import { X, Search, MessageSquare, Loader } from 'lucide-react';
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from '../ui/dialog';
+import { Button } from '../ui/button';
+import { Input } from '../ui/input';
+import { Avatar, AvatarFallback } from '../ui/avatar';
+import { Search, MessageSquare, Loader2 } from 'lucide-react';
+import { apiCall } from '../../config/api';
 
 const NewChatDialog = ({ onClose, onChatCreated }) => {
   const [users, setUsers] = useState([]);
@@ -25,15 +30,10 @@ const NewChatDialog = ({ onClose, onChatCreated }) => {
     }
   }, [searchQuery, users]);
 
-  const fetchAvailableUsers = async () => {
+  const fetchUsers = async () => {
+    setLoading(true);
     try {
-      const token = localStorage.getItem('token');
-      const response = await fetch('http://localhost:8000/api/messages/users', {
-        headers: {
-          'Authorization': `Bearer ${token}`,
-          'Content-Type': 'application/json'
-        }
-      });
+      const response = await apiCall('/api/messages/users');
 
       if (response.ok) {
         const data = await response.json();
@@ -51,16 +51,11 @@ const NewChatDialog = ({ onClose, onChatCreated }) => {
     }
   };
 
-  const createDirectChat = async (targetUser) => {
+    const createDirectChat = async (targetUser) => {
     setCreating(true);
     try {
-      const token = localStorage.getItem('token');
-      const response = await fetch('http://localhost:8000/api/chat/direct', {
+      const response = await apiCall('/api/chat/direct', {
         method: 'POST',
-        headers: {
-          'Authorization': `Bearer ${token}`,
-          'Content-Type': 'application/json'
-        },
         body: JSON.stringify({
           userId: targetUser._id
         })

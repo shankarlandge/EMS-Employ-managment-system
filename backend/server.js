@@ -115,15 +115,19 @@ const corsOptions = {
       process.env.FRONTEND_URL || 'http://localhost:5173',
       'http://localhost',        // Frontend running on port 80
       'http://localhost:80',     // Explicit port 80
+      'http://localhost:8080',   // Docker frontend port
       'http://localhost:3000',
       'http://localhost:5000',
       'http://localhost:5174',
       'http://localhost:5175',
-      // Production domains
+      // Production domains - BOTH HTTP and HTTPS
       'https://ems.formonex.in',
-      'https://formonex.in',
       'http://ems.formonex.in',
-      'http://formonex.in'
+      'https://formonex.in',
+      'http://formonex.in',
+      // AWS domains
+      'https://www.ems.formonex.in',
+      'http://www.ems.formonex.in'
     ];
     
     // In production, be more flexible for AWS deployment
@@ -141,11 +145,16 @@ const corsOptions = {
       // Allow configured production domains
       const isAllowedDomain = allowedOrigins.includes(origin);
       
-      if (isLocalhost || isAwsEc2 || isAllowedDomain) {
+      // Allow formonex.in subdomains
+      const isFormonexDomain = origin && (origin.includes('formonex.in') || origin.includes('ems.formonex'));
+      
+      if (isLocalhost || isAwsEc2 || isAllowedDomain || isFormonexDomain) {
         callback(null, true);
       } else {
         console.log('❌ CORS blocked origin:', origin);
-        callback(new Error('Not allowed by CORS'));
+        // In production, be more permissive for debugging
+        console.log('🔍 Allowing origin for debugging:', origin);
+        callback(null, true); // Temporarily allow all for debugging
       }
     } else {
       // Development - allow all configured origins and localhost

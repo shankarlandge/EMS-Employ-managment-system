@@ -17,7 +17,8 @@ const testUsers = [
     position: 'System Administrator',
     phone: '+1234567890',
     salary: 100000,
-    isActive: true
+    isActive: true,
+    isApproved: true
   },
   {
     firstName: 'Admin',
@@ -29,7 +30,8 @@ const testUsers = [
     position: 'System Administrator',
     phone: '+1234567890',
     salary: 100000,
-    isActive: true
+    isActive: true,
+    isApproved: true
   },
   {
     firstName: 'HR',
@@ -41,7 +43,8 @@ const testUsers = [
     position: 'HR Manager',
     phone: '+1234567891',
     salary: 80000,
-    isActive: true
+    isActive: true,
+    isApproved: true
   },
   {
     firstName: 'John',
@@ -53,7 +56,8 @@ const testUsers = [
     position: 'Engineering Manager',
     phone: '+1234567892',
     salary: 90000,
-    isActive: true
+    isActive: true,
+    isApproved: true
   },
   {
     firstName: 'Jane',
@@ -65,7 +69,8 @@ const testUsers = [
     position: 'Senior Developer',
     phone: '+1234567893',
     salary: 75000,
-    isActive: true
+    isActive: true,
+    isApproved: true
   },
   {
     firstName: 'Bob',
@@ -77,7 +82,8 @@ const testUsers = [
     position: 'Software Developer',
     phone: '+1234567894',
     salary: 65000,
-    isActive: true
+    isActive: true,
+    isApproved: true
   },
   {
     firstName: 'Alice',
@@ -89,7 +95,8 @@ const testUsers = [
     position: 'Marketing Specialist',
     phone: '+1234567895',
     salary: 55000,
-    isActive: true
+    isActive: true,
+    isApproved: true
   },
   {
     firstName: 'Charlie',
@@ -101,7 +108,8 @@ const testUsers = [
     position: 'Sales Representative',
     phone: '+1234567896',
     salary: 50000,
-    isActive: true
+    isActive: true,
+    isApproved: true
   }
 ];
 

@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
-import { X, Users, Plus, Trash2, Settings, UserPlus, Edit2, Save, XCircle } from 'lucide-react';
+import { X as XIcon, Users, Plus, Trash2, Settings, UserPlus, Edit2, Save, XCircle } from 'lucide-react';
+import { apiCall } from '../../config/api';
 
 const GroupDetailsDialog = ({ group, onClose, onGroupUpdated, onGroupDeleted }) => {
   const [loading, setLoading] = useState(false);
@@ -33,12 +34,8 @@ const GroupDetailsDialog = ({ group, onClose, onGroupUpdated, onGroupDeleted }) 
 
   const fetchAvailableUsers = async () => {
     try {
-      const token = localStorage.getItem('token');
-      const response = await fetch('http://localhost:8000/api/users', {
-        headers: {
-          'Authorization': `Bearer ${token}`,
-          'Content-Type': 'application/json'
-        }
+      const response = await apiCall('/api/users', {
+        method: 'GET'
       });
 
       if (response.ok) {
@@ -60,13 +57,8 @@ const GroupDetailsDialog = ({ group, onClose, onGroupUpdated, onGroupDeleted }) 
 
     setLoading(true);
     try {
-      const token = localStorage.getItem('token');
-      const response = await fetch(`http://localhost:8000/api/groups/${group._id}/members`, {
+      const response = await apiCall(`/api/groups/${group._id}/members`, {
         method: 'POST',
-        headers: {
-          'Authorization': `Bearer ${token}`,
-          'Content-Type': 'application/json'
-        },
         body: JSON.stringify({
           members: selectedUsers
         })
@@ -95,13 +87,8 @@ const GroupDetailsDialog = ({ group, onClose, onGroupUpdated, onGroupDeleted }) 
 
     setLoading(true);
     try {
-      const token = localStorage.getItem('token');
-      const response = await fetch(`http://localhost:8000/api/groups/${group._id}/members/${userId}`, {
-        method: 'DELETE',
-        headers: {
-          'Authorization': `Bearer ${token}`,
-          'Content-Type': 'application/json'
-        }
+      const response = await apiCall(`/api/groups/${group._id}/members/${userId}`, {
+        method: 'DELETE'
       });
 
       if (response.ok) {
@@ -123,13 +110,8 @@ const GroupDetailsDialog = ({ group, onClose, onGroupUpdated, onGroupDeleted }) 
   const updateGroupSettings = async () => {
     setLoading(true);
     try {
-      const token = localStorage.getItem('token');
-      const response = await fetch(`http://localhost:8000/api/groups/${group._id}/settings`, {
+      const response = await apiCall(`/api/groups/${group._id}/settings`, {
         method: 'PUT',
-        headers: {
-          'Authorization': `Bearer ${token}`,
-          'Content-Type': 'application/json'
-        },
         body: JSON.stringify(editForm)
       });
 
@@ -174,13 +156,8 @@ const GroupDetailsDialog = ({ group, onClose, onGroupUpdated, onGroupDeleted }) 
 
     setLoading(true);
     try {
-      const token = localStorage.getItem('token');
-      const response = await fetch(`http://localhost:8000/api/groups/${group._id}`, {
-        method: 'DELETE',
-        headers: {
-          'Authorization': `Bearer ${token}`,
-          'Content-Type': 'application/json'
-        }
+      const response = await apiCall(`/api/groups/${group._id}`, {
+        method: 'DELETE'
       });
 
       if (response.ok) {
@@ -290,7 +267,7 @@ const GroupDetailsDialog = ({ group, onClose, onGroupUpdated, onGroupDeleted }) 
               onClick={onClose}
               className="p-2 text-gray-400 hover:text-gray-600 hover:bg-gray-100 rounded-lg"
             >
-              <X size={20} />
+              <XIcon size={20} />
             </button>
           </div>
         </div>

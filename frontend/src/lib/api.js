@@ -9,32 +9,32 @@ const getApiBaseUrl = () => {
   
   // Production configuration for Formonex domain
   if (window.location.hostname === 'ems.formonex.in') {
-    // Use same domain for API to avoid mixed content (requires backend proxy setup)
-    return 'https://ems.formonex.in/api';
+    // Use relative path to leverage nginx proxy setup
+    return '/api';
   }
   
-  // For other production environments, match the protocol of the page
+  // For other production environments, try relative path first
   const protocol = window.location.protocol;
   const hostname = window.location.hostname;
   
-  // If page is served over HTTPS, use HTTPS for API
-  if (protocol === 'https:') {
-    return import.meta.env.VITE_API_BASE_URL?.replace('http://', 'https://') || `https://${hostname}:8000/api`;
+  // Try relative API path first (works with nginx proxy)
+  if (window.location.port === '80' || window.location.port === '443' || !window.location.port) {
+    return '/api';
   }
   
-  // For HTTP pages, use HTTP API
-  const port = window.location.port === '80' || window.location.port === '443' || !window.location.port ? '' : ':8000';
-  return `${protocol}//${hostname}${port}/api`;
+  // For custom ports, use full URL
+  return `${protocol}//${hostname}:8000/api`;
 };
 
 const API_BASE_URL = getApiBaseUrl();
 
 const api = axios.create({
   baseURL: API_BASE_URL,
-  timeout: 10000,
+  timeout: 30000, // Increased timeout for production
   headers: {
     'Content-Type': 'application/json',
   },
+  withCredentials: false, // Explicit setting for CORS
 });
 
 // Request interceptor to add auth token
@@ -57,6 +57,13 @@ api.interceptors.response.use(
     return response;
   },
   (error) => {
+    // Handle network errors
+    if (!error.response) {
+      // Network error - connection failed
+      error.code = 'NETWORK_ERROR';
+      error.message = 'Network connection failed. Please check your connection.';
+    }
+    
     // Only redirect to login on 401 if it's not the auth verification endpoint
     if (error.response?.status === 401 && !error.config?.url?.includes('/auth/me')) {
       // Token expired or invalid for regular API calls
@@ -68,6 +75,7 @@ api.interceptors.response.use(
         window.location.href = '/login';
       }
     }
+    
     return Promise.reject(error);
   }
 );

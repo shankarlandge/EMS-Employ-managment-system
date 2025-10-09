@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { Send, Users, MoreVertical, ArrowLeft, Trash2, MessageSquareOff, Paperclip, X, Image, FileText, Settings, UserPlus, Search, Plus, Loader } from 'lucide-react';
+import { Send, Users, MoreVertical, ArrowLeft, Trash2, MessageSquareOff, Paperclip, X as XIcon, Image, FileText, Settings, UserPlus, Search, Plus, Loader } from 'lucide-react';
 import GroupDetailsDialog from './GroupDetailsDialog';
+import { apiCall } from '../../config/api';
 
 const ChatWindow = ({ chat, onClose }) => {
   const [messages, setMessages] = useState([]);
@@ -43,14 +44,9 @@ const ChatWindow = ({ chat, onClose }) => {
     if (!chat?._id) return;
     
     setLoading(true);
-    try {
-      const token = localStorage.getItem('token');
-      
-      const response = await fetch(`http://localhost:8000/api/messages/${chat._id}`, {
-        headers: {
-          'Authorization': `Bearer ${token}`,
-          'Content-Type': 'application/json'
-        }
+    try {      
+      const response = await apiCall(`/api/messages/${chat._id}`, {
+        method: 'GET'
       });
 
       if (response.ok) {
@@ -82,12 +78,8 @@ const ChatWindow = ({ chat, onClose }) => {
 
     try {
       setLoading(true);
-      const response = await fetch(`http://localhost:8000/api/messages/${chat._id}/clear`, {
-        method: 'DELETE',
-        headers: {
-          'Authorization': `Bearer ${localStorage.getItem('token')}`,
-          'Content-Type': 'application/json'
-        }
+      const response = await apiCall(`/api/messages/${chat._id}/clear`, {
+        method: 'DELETE'
       });
 
       if (response.ok) {
@@ -114,12 +106,8 @@ const ChatWindow = ({ chat, onClose }) => {
 
     try {
       setLoading(true);
-      const response = await fetch(`http://localhost:8000/api/chat/${chat._id}`, {
-        method: 'DELETE',
-        headers: {
-          'Authorization': `Bearer ${localStorage.getItem('token')}`,
-          'Content-Type': 'application/json'
-        }
+      const response = await apiCall(`/api/chat/${chat._id}`, {
+        method: 'DELETE'
       });
 
       if (response.ok) {
@@ -179,11 +167,8 @@ const ChatWindow = ({ chat, onClose }) => {
     const formData = new FormData();
     formData.append('file', file);
 
-    const response = await fetch('http://localhost:8000/api/upload', {
+    const response = await apiCall('/api/upload', {
       method: 'POST',
-      headers: {
-        'Authorization': `Bearer ${localStorage.getItem('token')}`
-      },
       body: formData
     });
 
@@ -224,12 +209,8 @@ const ChatWindow = ({ chat, onClose }) => {
         })
       };
 
-      const response = await fetch('http://localhost:8000/api/messages', {
+      const response = await apiCall('/api/messages', {
         method: 'POST',
-        headers: {
-          'Authorization': `Bearer ${localStorage.getItem('token')}`,
-          'Content-Type': 'application/json'
-        },
         body: JSON.stringify(messageData)
       });
 
@@ -258,11 +239,8 @@ const ChatWindow = ({ chat, onClose }) => {
   // Fetch available users for adding to group
   const fetchAvailableUsers = async () => {
     try {
-      const response = await fetch('http://localhost:8000/api/messages/users', {
-        headers: {
-          'Authorization': `Bearer ${localStorage.getItem('token')}`,
-          'Content-Type': 'application/json'
-        }
+      const response = await apiCall('/api/messages/users', {
+        method: 'GET'
       });
 
       if (response.ok) {
@@ -283,12 +261,8 @@ const ChatWindow = ({ chat, onClose }) => {
 
     try {
       setAddingMembers(true);
-      const response = await fetch(`http://localhost:8000/api/groups/${chat.group._id}/members`, {
+      const response = await apiCall(`/api/groups/${chat.group._id}/members`, {
         method: 'POST',
-        headers: {
-          'Authorization': `Bearer ${localStorage.getItem('token')}`,
-          'Content-Type': 'application/json'
-        },
         body: JSON.stringify({
           members: selectedNewMembers
         })
@@ -533,7 +507,7 @@ const ChatWindow = ({ chat, onClose }) => {
                 onClick={removeSelectedFile}
                 className="p-1 text-gray-400 hover:text-gray-600 rounded"
               >
-                <X size={16} />
+                <XIcon size={16} />
               </button>
             </div>
           </div>
@@ -627,7 +601,7 @@ const ChatWindow = ({ chat, onClose }) => {
                 }}
                 className="p-2 text-gray-400 hover:text-gray-600 hover:bg-gray-100 rounded-lg transition-colors"
               >
-                <X size={20} />
+                <XIcon size={20} />
               </button>
             </div>
 
@@ -661,7 +635,7 @@ const ChatWindow = ({ chat, onClose }) => {
                             onClick={() => setSelectedNewMembers(prev => prev.filter(id => id !== memberId))}
                             className="ml-2 text-blue-600 hover:text-blue-800"
                           >
-                            <X size={14} />
+                            <XIcon size={14} />
                           </button>
                         </div>
                       ) : null;

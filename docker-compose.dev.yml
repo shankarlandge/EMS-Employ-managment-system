@@ -1,0 +1,31 @@
+version: '3.8'
+
+# Development override for docker-compose
+# Usage: docker-compose -f docker-compose.yml -f docker-compose.dev.yml up
+
+services:
+  backend:
+    build: 
+      context: ./backend
+      dockerfile: Dockerfile
+    image: ems-backend:dev
+    volumes:
+      - ./backend:/app
+      - /app/node_modules
+    environment:
+      - NODE_ENV=development
+      - WATCH_FILES=true
+    command: npm run dev
+    
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+    image: ems-frontend:dev
+    volumes:
+      - ./frontend:/app
+      - /app/node_modules
+      - /app/dist
+    command: npm run dev
+    ports:
+      - "5173:5173"  # Vite dev server

@@ -1,7 +1,12 @@
 import React, { useState, useEffect } from 'react';
-import { Plus, Users, MessageSquare, Search } from 'lucide-react';
+import { Plus, MessageSquare, Users, Search } from 'lucide-react';
+import { Button } from '../ui/button';
+import { Input } from '../ui/input';
+import { Avatar, AvatarFallback } from '../ui/avatar';
+import { useAuth } from '../../context/AuthContext';
 import NewChatDialog from './NewChatDialog';
 import NewGroupDialog from './NewGroupDialog';
+import { apiCall } from '../../config/api';
 import GroupDetailsDialog from './GroupDetailsDialog';
 
 const ChatSidebar = ({ selectedChat, onChatSelect, className }) => {
@@ -22,13 +27,7 @@ const ChatSidebar = ({ selectedChat, onChatSelect, className }) => {
 
   const fetchUserGroups = async () => {
     try {
-      const token = localStorage.getItem('token');
-      const response = await fetch('http://localhost:8000/api/groups', {
-        headers: {
-          'Authorization': `Bearer ${token}`,
-          'Content-Type': 'application/json'
-        }
-      });
+      const response = await apiCall('/api/groups');
 
       if (response.ok) {
         const data = await response.json();
@@ -45,13 +44,7 @@ const ChatSidebar = ({ selectedChat, onChatSelect, className }) => {
 
   const fetchUserChats = async () => {
     try {
-      const token = localStorage.getItem('token');
-      const response = await fetch('http://localhost:8000/api/chat/user-chats', {
-        headers: {
-          'Authorization': `Bearer ${token}`,
-          'Content-Type': 'application/json'
-        }
-      });
+      const response = await apiCall('/api/chat/user-chats');
 
       if (response.ok) {
         const data = await response.json();

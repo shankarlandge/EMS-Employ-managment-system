@@ -10,7 +10,7 @@ RUN apk update && \
 COPY dist/ /usr/share/nginx/html
 
 # Copy optimized nginx configuration
-COPY nginx.conf /etc/nginx/conf.d/default.conf
+COPY nginx.prod.conf /etc/nginx/conf.d/default.conf
 
 # Set proper permissions for security
 RUN chown -R nginx:nginx /usr/share/nginx/html && \

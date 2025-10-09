@@ -1,5 +1,11 @@
 import React, { useState, useEffect } from 'react';
-import { X, Users, Search, Plus, Loader } from 'lucide-react';
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from '../ui/dialog';
+import { Button } from '../ui/button';
+import { Input } from '../ui/input';
+import { Textarea } from '../ui/textarea';
+import { Avatar, AvatarFallback } from '../ui/avatar';
+import { X as XIcon, Search, Users, Loader2 } from 'lucide-react';
+import { apiCall } from '../../config/api';
 
 const NewGroupDialog = ({ onClose, onGroupCreated }) => {
   const [formData, setFormData] = useState({
@@ -33,12 +39,8 @@ const NewGroupDialog = ({ onClose, onGroupCreated }) => {
 
   const fetchAvailableUsers = async () => {
     try {
-      const token = localStorage.getItem('token');
-      const response = await fetch('http://localhost:8000/api/messages/users', {
-        headers: {
-          'Authorization': `Bearer ${token}`,
-          'Content-Type': 'application/json'
-        }
+      const response = await apiCall('/api/messages/users', {
+        method: 'GET'
       });
 
       if (response.ok) {
@@ -89,13 +91,8 @@ const NewGroupDialog = ({ onClose, onGroupCreated }) => {
 
     setCreating(true);
     try {
-      const token = localStorage.getItem('token');
-      const response = await fetch('http://localhost:8000/api/groups', {
+      const response = await apiCall('/api/groups', {
         method: 'POST',
-        headers: {
-          'Authorization': `Bearer ${token}`,
-          'Content-Type': 'application/json'
-        },
         body: JSON.stringify({
           name: formData.name.trim(),
           description: formData.description.trim(),
@@ -138,7 +135,7 @@ const NewGroupDialog = ({ onClose, onGroupCreated }) => {
             onClick={onClose}
             className="p-2 text-gray-400 hover:text-gray-600 hover:bg-gray-100 rounded-lg"
           >
-            <X size={20} />
+            <XIcon size={20} />
           </button>
         </div>
 
@@ -225,7 +222,7 @@ const NewGroupDialog = ({ onClose, onGroupCreated }) => {
                       onClick={() => toggleMemberSelection(member)}
                       className="ml-1 text-blue-600 hover:text-blue-800"
                     >
-                      <X size={12} />
+                      <XIcon size={12} />
                     </button>
                   </span>
                 ))}

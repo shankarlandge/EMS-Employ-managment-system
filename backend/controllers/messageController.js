@@ -33,20 +33,67 @@ const canSendMessage = async (senderId, receiverId) => {
 // @access  Private
 exports.sendMessage = async (req, res) => {
   try {
-    const { receiverId, groupId, messageType = 'text', content } = req.body;
+    const { receiverId, groupId, chatId, messageType = 'text', content } = req.body;
     const senderId = req.user._id;
 
-    // Validate that either receiverId or groupId is provided, not both
-    if ((!receiverId && !groupId) || (receiverId && groupId)) {
+    // Validate input parameters
+    const paramCount = [receiverId, groupId, chatId].filter(Boolean).length;
+    if (paramCount !== 1) {
       return res.status(400).json({
         success: false,
-        message: 'Either receiverId or groupId must be provided, not both'
+        message: 'Exactly one of receiverId, groupId, or chatId must be provided'
       });
     }
 
     let chat;
     
-    if (receiverId) {
+    if (chatId) {
+      // Find existing chat and determine type
+      chat = await Chat.findById(chatId);
+      if (!chat) {
+        return res.status(404).json({
+          success: false,
+          message: 'Chat not found'
+        });
+      }
+
+      // Check permissions based on chat type
+      if (chat.isGroup) {
+        // Group message validation
+        const group = await Group.findById(chat.group);
+        if (!group || !group.isActive) {
+          return res.status(404).json({
+            success: false,
+            message: 'Group not found or inactive'
+          });
+        }
+        
+        if (!group.isMember(senderId)) {
+          return res.status(403).json({
+            success: false,
+            message: 'You are not a member of this group'
+          });
+        }
+      } else {
+        // Direct message validation
+        if (!chat.participants.includes(senderId)) {
+          return res.status(403).json({
+            success: false,
+            message: 'You are not a participant in this chat'
+          });
+        }
+
+        // Find the receiver
+        const receiverIdFromChat = chat.participants.find(p => p.toString() !== senderId.toString());
+        const canSend = await canSendMessage(senderId, receiverIdFromChat);
+        if (!canSend) {
+          return res.status(403).json({
+            success: false,
+            message: 'You do not have permission to send messages to this user'
+          });
+        }
+      }
+    } else if (receiverId) {
       // Direct message validation
       const canSend = await canSendMessage(senderId, receiverId);
       if (!canSend) {
