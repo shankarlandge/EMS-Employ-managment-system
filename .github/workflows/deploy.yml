@@ -1,379 +1,50 @@
-name: EMS CI/CD Pipeline
+name: CI/CD Pipeline - AWS EC2 (Frontend + Backend via Docker Compose)
 
 on:
   push:
-    branches: [ main ]
-  pull_request:
-    branches: [ main ]
-  workflow_dispatch:
-
-env:
-  DOCKER_REGISTRY: docker.io
-  BACKEND_IMAGE: sanketsmane/ems-backend
-  FRONTEND_IMAGE: sanketsmane/ems-frontend
-  AWS_SERVER_IP: 13.127.103.171
-  AWS_USER: ubuntu
+    branches:
+      - deployment-pipeline
 
 jobs:
-  build-and-test:
+  deploy:
+    name: Build and Deploy on AWS EC2
     runs-on: ubuntu-latest
-    
-    steps:
-    - name: Checkout code
-      uses: actions/checkout@v4
-    
-    - name: Set up Node.js
-      uses: actions/setup-node@v4
-      with:
-        node-version: '20'
-        cache: 'npm'
-        cache-dependency-path: |
-          backend/package-lock.json
-          frontend/package-lock.json
-    
-    - name: Install backend dependencies
-      run: |
-        cd backend
-        npm ci
-    
-    - name: Install frontend dependencies
-      run: |
-        cd frontend
-        npm ci
-    
-    - name: Build frontend
-      run: |
-        cd frontend
-        npm run build
-    
-    - name: Run backend tests (if available)
-      run: |
-        cd backend
-        npm test || echo "No tests found, skipping..."
-    
-    - name: Upload build artifacts
-      uses: actions/upload-artifact@v4
-      with:
-        name: build-artifacts
-        path: |
-          frontend/dist/
-          backend/
-        retention-days: 1
 
-  build-docker-images:
-    needs: build-and-test
-    runs-on: ubuntu-latest
-    
     steps:
-    - name: Checkout code
-      uses: actions/checkout@v4
-    
-    - name: Download build artifacts
-      uses: actions/download-artifact@v4
-      with:
-        name: build-artifacts
-        path: .
-    
-    - name: Set up Docker Buildx
-      uses: docker/setup-buildx-action@v3
-    
-    - name: Login to Docker Hub
-      uses: docker/login-action@v3
-      with:
-        username: ${{ secrets.DOCKER_USERNAME }}
-        password: ${{ secrets.DOCKER_PASSWORD }}
-    
-    - name: Generate image tags
-      id: tags
-      run: |
-        echo "DATE_TAG=$(date +%Y%m%d-%H%M)" >> $GITHUB_OUTPUT
-        echo "SHORT_SHA=${GITHUB_SHA::7}" >> $GITHUB_OUTPUT
-    
-    - name: Build and push backend image
-      uses: docker/build-push-action@v5
-      with:
-        context: ./backend
-        file: ./backend/Dockerfile
-        platforms: linux/amd64,linux/arm64
-        push: true
-        tags: |
-          ${{ env.BACKEND_IMAGE }}:latest
-          ${{ env.BACKEND_IMAGE }}:${{ steps.tags.outputs.DATE_TAG }}
-          ${{ env.BACKEND_IMAGE }}:${{ steps.tags.outputs.SHORT_SHA }}
-        cache-from: type=gha
-        cache-to: type=gha,mode=max
-    
-    - name: Build and push frontend image
-      uses: docker/build-push-action@v5
-      with:
-        context: ./frontend
-        file: ./frontend/Dockerfile
-        platforms: linux/amd64,linux/arm64
-        push: true
-        tags: |
-          ${{ env.FRONTEND_IMAGE }}:latest
-          ${{ env.FRONTEND_IMAGE }}:${{ steps.tags.outputs.DATE_TAG }}
-          ${{ env.FRONTEND_IMAGE }}:${{ steps.tags.outputs.SHORT_SHA }}
-        cache-from: type=gha
-        cache-to: type=gha,mode=max
+      # 🧰 Step 1: Checkout repository code
+      - name: Checkout repository
+        uses: actions/checkout@v4
 
-  deploy-to-aws:
-    needs: build-docker-images
-    runs-on: ubuntu-latest
-    if: github.ref == 'refs/heads/main'
-    
-    steps:
-    - name: Checkout code
-      uses: actions/checkout@v4
-    
-    - name: Setup SSH key
-      run: |
-        mkdir -p ~/.ssh
-        echo "${{ secrets.AWS_PEM_KEY }}" > ~/.ssh/aws-key.pem
-        chmod 600 ~/.ssh/aws-key.pem
-        ssh-keyscan -H ${{ env.AWS_SERVER_IP }} >> ~/.ssh/known_hosts
-    
-    - name: Test SSH connection
-      run: |
-        ssh -i ~/.ssh/aws-key.pem -o ConnectTimeout=30 ${{ env.AWS_USER }}@${{ env.AWS_SERVER_IP }} "echo 'SSH connection successful'"
-    
-    - name: Deploy to AWS server
-      run: |
-        ssh -i ~/.ssh/aws-key.pem ${{ env.AWS_USER }}@${{ env.AWS_SERVER_IP }} << 'EOF'
-          set -e
-          
-          echo "🚀 Starting EMS deployment..."
-          
-          # Update system packages
-          sudo apt update
-          
-          # Install Docker if not present
-          if ! command -v docker &> /dev/null; then
-            echo "Installing Docker..."
-            sudo apt install -y docker.io docker-compose curl
-            sudo systemctl start docker
-            sudo systemctl enable docker
-            sudo usermod -aG docker $USER
-          fi
-          
-          # Install nginx if not present
-          if ! command -v nginx &> /dev/null; then
-            echo "Installing Nginx..."
-            sudo apt install -y nginx
-            sudo systemctl enable nginx
-          fi
-          
-          # Create deployment directory
-          mkdir -p ~/ems-deployment
-          cd ~/ems-deployment
-          
-          # Stop existing containers
-          sudo docker-compose down --remove-orphans 2>/dev/null || true
-          sudo docker system prune -f
-          
-          # Pull latest images
-          echo "Pulling latest Docker images..."
-          sudo docker pull ${{ env.BACKEND_IMAGE }}:latest
-          sudo docker pull ${{ env.FRONTEND_IMAGE }}:latest
-          
-          # Create production docker-compose file
-          cat > docker-compose.yml << 'COMPOSE_EOF'
-        version: '3.8'
-        
-        services:
-          backend:
-            image: ${{ env.BACKEND_IMAGE }}:latest
-            container_name: ems-backend-prod
-            restart: unless-stopped
-            ports:
-              - "8000:8000"
-            environment:
-              - NODE_ENV=production
-              - PORT=8000
-              - MONGODB_URI=${{ secrets.MONGODB_URI }}
-              - JWT_SECRET=${{ secrets.JWT_SECRET }}
-              - JWT_EXPIRE=7d
-              - EMAIL_ENABLED=true
-              - EMAIL_HOST=smtp.gmail.com
-              - EMAIL_PORT=587
-              - EMAIL_USER=${{ secrets.EMAIL_USER }}
-              - EMAIL_PASS=${{ secrets.EMAIL_PASS }}
-              - EMAIL_FROM=${{ secrets.EMAIL_USER }}
-              - FRONTEND_URL=https://ems.formonex.in
-              - CORS_ORIGIN=https://ems.formonex.in,http://ems.formonex.in
-              - CLOUDINARY_CLOUD_NAME=${{ secrets.CLOUDINARY_CLOUD_NAME }}
-              - CLOUDINARY_API_KEY=${{ secrets.CLOUDINARY_API_KEY }}
-              - CLOUDINARY_API_SECRET=${{ secrets.CLOUDINARY_API_SECRET }}
-              - ADMIN_EMAIL=admin@formonex.com
-              - ADMIN_PASSWORD=admin123456
-              - RATE_LIMIT_WINDOW=15
-              - RATE_LIMIT_MAX=500
-            networks:
-              - ems-network
-            volumes:
-              - backend_uploads:/app/uploads
-              - backend_logs:/app/logs
-            healthcheck:
-              test: ["CMD", "curl", "-f", "http://localhost:8000/health"]
-              interval: 30s
-              timeout: 10s
-              retries: 5
-              start_period: 60s
-        
-          frontend:
-            image: ${{ env.FRONTEND_IMAGE }}:latest
-            container_name: ems-frontend-prod
-            restart: unless-stopped
-            ports:
-              - "8080:80"
-            depends_on:
-              backend:
-                condition: service_healthy
-            networks:
-              - ems-network
-            healthcheck:
-              test: ["CMD", "curl", "-f", "http://localhost/"]
-              interval: 30s
-              timeout: 5s
-              retries: 3
-              start_period: 20s
-        
-        networks:
-          ems-network:
-            driver: bridge
-        
-        volumes:
-          backend_uploads:
-            driver: local
-          backend_logs:
-            driver: local
-        COMPOSE_EOF
-          
-          # Deploy containers
-          echo "Deploying containers..."
-          sudo docker-compose up -d
-          
-          # Configure Nginx
-          echo "Configuring Nginx..."
-          sudo tee /etc/nginx/sites-available/ems > /dev/null << 'NGINX_EOF'
-        server {
-            listen 80;
-            listen [::]:80;
-            server_name ems.formonex.in www.ems.formonex.in;
-        
-            # Security headers
-            add_header X-Frame-Options "SAMEORIGIN" always;
-            add_header X-Content-Type-Options "nosniff" always;
-            add_header X-XSS-Protection "1; mode=block" always;
-        
-            # Gzip compression
-            gzip on;
-            gzip_vary on;
-            gzip_min_length 1024;
-            gzip_types text/plain text/css application/json application/javascript text/xml application/xml application/xml+rss text/javascript;
-        
-            # API routes
-            location /api/ {
-                proxy_pass http://localhost:8000/api/;
-                proxy_set_header Host $host;
-                proxy_set_header X-Real-IP $remote_addr;
-                proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
-                proxy_set_header X-Forwarded-Proto $scheme;
-                proxy_buffering off;
-                proxy_connect_timeout 60s;
-                proxy_send_timeout 60s;
-                proxy_read_timeout 60s;
-            }
-        
-            # Health check
-            location /health {
-                proxy_pass http://localhost:8000/health;
-                access_log off;
-            }
-        
-            # WebSocket support
-            location /ws/ {
-                proxy_pass http://localhost:8000/ws/;
-                proxy_http_version 1.1;
-                proxy_set_header Upgrade $http_upgrade;
-                proxy_set_header Connection "upgrade";
-                proxy_set_header Host $host;
-                proxy_cache_bypass $http_upgrade;
-            }
-        
-            # Frontend
-            location / {
-                proxy_pass http://localhost:8080;
-                proxy_set_header Host $host;
-                proxy_set_header X-Real-IP $remote_addr;
-                proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
-                proxy_set_header X-Forwarded-Proto $scheme;
-                
-                # Cache control for HTML
-                add_header Cache-Control "no-cache, no-store, must-revalidate";
-            }
-        }
-        NGINX_EOF
-          
-          # Enable nginx site
-          sudo ln -sf /etc/nginx/sites-available/ems /etc/nginx/sites-enabled/
-          sudo rm -f /etc/nginx/sites-enabled/default
-          
-          # Test and reload nginx
-          sudo nginx -t && sudo systemctl reload nginx
-          
-          # Wait for services
-          echo "Waiting for services to start..."
-          sleep 60
-          
-          # Fix database users
-          echo "Fixing database users..."
-          sudo docker exec ems-backend-prod node -e "
-          const mongoose = require('mongoose');
-          const User = require('./models/User');
-          mongoose.connect('${{ secrets.MONGODB_URI }}').then(async () => {
-            const result = await User.updateMany({}, {\$set: {isApproved: true, isActive: true}});
-            console.log('✅ Updated', result.modifiedCount, 'users');
-            process.exit(0);
-          }).catch(console.error);
-          " || echo "User fix completed"
-          
-          # Verify deployment
-          echo "Verifying deployment..."
-          if curl -f http://localhost:8000/health >/dev/null 2>&1; then
-            echo "✅ Backend is healthy"
-          else
-            echo "❌ Backend health check failed"
-          fi
-          
-          if curl -f http://localhost:8080 >/dev/null 2>&1; then
-            echo "✅ Frontend is accessible"
-          else
-            echo "❌ Frontend check failed"
-          fi
-          
-          echo "🎉 Deployment completed!"
-          sudo docker ps --format "table {{.Names}}\t{{.Status}}\t{{.Ports}}"
-        EOF
-    
-    - name: Cleanup SSH key
-      if: always()
-      run: |
-        rm -f ~/.ssh/aws-key.pem
+      # 🚀 Step 2: Deploy to EC2 via SSH
+      - name: SSH into EC2 and deploy application
+        uses: appleboy/ssh-action@v1.1.0
+        with:
+          host: ${{ secrets.EC2_HOST }}
+          username: ubuntu
+          key: ${{ secrets.EC2_SSH_KEY }}
+          script: |
+            set -e
+            echo "==============================="
+            echo "🚀 Starting deployment on EC2..."
+            echo "==============================="
 
-  notification:
-    needs: [build-and-test, build-docker-images, deploy-to-aws]
-    runs-on: ubuntu-latest
-    if: always()
-    
-    steps:
-    - name: Send deployment notification
-      run: |
-        if [ "${{ needs.deploy-to-aws.result }}" == "success" ]; then
-          echo "🎉 EMS Deployment Successful!"
-          echo "✅ Live at: https://ems.formonex.in"
-          echo "✅ Login: admin@company.com / admin123"
-        else
-          echo "❌ EMS Deployment Failed!"
-          echo "Check logs for details"
-        fi
+            # Navigate to project directory on EC2
+            cd /var/www/html/yourapp || exit 1
+
+            echo "📦 Pulling latest code from GitHub..."
+            git fetch origin main
+            git reset --hard origin/main
+
+            echo "🐳 Stopping old containers..."
+            docker compose -f docker-compose.yml down
+
+            echo "🧱 Building frontend and backend services..."
+            docker compose -f docker-compose.yml build --no-cache
+
+            echo "🚀 Starting new containers..."
+            docker compose -f docker-compose.yml up -d
+
+            echo "🧹 Cleaning up old Docker resources..."
+            docker system prune -af
+
+            echo "✅ Deployment completed successfully!"
